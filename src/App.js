@@ -5,7 +5,7 @@ import Header from './components/Header';
 import Statistics from './components/Statistics';
 import TopicCard from './components/TopicCard';
 import EditModal from './components/EditModal';
-import sheetData from './data/sheet.json';
+
 
 function App() {
   const {
