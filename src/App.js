@@ -25,7 +25,7 @@ function App() {
 
   useEffect(() => {
     // Initialize with the imported sheet data
-    initializeData(sheetData);
+    initializeData();
   }, [initializeData]);
 
   const handleDragEnd = (result) => {

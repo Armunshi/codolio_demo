@@ -1,15 +1,53 @@
 import { create } from 'zustand';
 
+const API_URL = 'http://localhost:5000/api';
+
 const useSheetStore = create((set, get) => ({
   sheet: null,
   topics: [],
   questions: [],
+  isLoading: false,
+  error: null,
   
-  // Initialize data from sheet.json
-  initializeData: (data) => {
+  // Initialize data from backend (MongoDB)
+  initializeData: async () => {
+    set({ isLoading: true, error: null });
+    
+    try {
+      const response = await fetch(`${API_URL}/sheet`);
+      const result = await response.json();
+      
+      if (result.success) {
+        const { sheet, topics, questions } = result.data;
+        
+        // If backend has data, use it
+        if (topics && topics.length > 0) {
+          set({ 
+            sheet,
+            topics,
+            questions,
+            isLoading: false 
+          });
+          return;
+        }
+      }
+      
+      // Fallback to local sheet.json if backend is empty
+      const sheetData = await import('../data/sheet.json');
+      get().initializeFromJSON(sheetData.default);
+      
+    } catch (error) {
+      console.error('Error loading from backend:', error);
+      // Fallback to local JSON
+      const sheetData = await import('../data/sheet.json');
+      get().initializeFromJSON(sheetData.default);
+    }
+  },
+  
+  // Helper: Initialize from JSON (same as before)
+  initializeFromJSON: (data) => {
     const { sheet, questions } = data.data;
     
-    // Group questions by topic and subtopic
     const topicsMap = {};
     
     questions.forEach((q) => {
@@ -47,7 +85,6 @@ const useSheetStore = create((set, get) => ({
       });
     });
     
-    // Convert to array format
     const topicsArray = Object.values(topicsMap).map(topic => ({
       ...topic,
       subTopics: Object.values(topic.subTopics)
@@ -56,11 +93,38 @@ const useSheetStore = create((set, get) => ({
     set({ 
       sheet,
       topics: topicsArray,
-      questions 
+      questions,
+      isLoading: false 
     });
   },
   
-  // Add new topic
+  // Save to backend
+  saveToBackend: async () => {
+    const { sheet, topics, questions } = get();
+    
+    try {
+      const response = await fetch(`${API_URL}/sheet`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sheet, topics, questions })
+      });
+      
+      const result = await response.json();
+      
+      if (result.success) {
+        console.log('✅ Saved to backend:', result.timestamp);
+        return true;
+      } else {
+        console.error('❌ Save failed:', result.message);
+        return false;
+      }
+    } catch (error) {
+      console.error('❌ Backend save error:', error);
+      return false;
+    }
+  },
+  
+  // Add topic
   addTopic: (topicName) => {
     const topics = get().topics;
     const newTopic = {
@@ -70,6 +134,7 @@ const useSheetStore = create((set, get) => ({
       order: topics.length
     };
     set({ topics: [...topics, newTopic] });
+    get().saveToBackend();
   },
   
   // Edit topic
@@ -78,12 +143,14 @@ const useSheetStore = create((set, get) => ({
       topic.id === topicId ? { ...topic, name: newName } : topic
     );
     set({ topics });
+    get().saveToBackend();
   },
   
   // Delete topic
   deleteTopic: (topicId) => {
     const topics = get().topics.filter(topic => topic.id !== topicId);
     set({ topics });
+    get().saveToBackend();
   },
   
   // Add subtopic
@@ -104,6 +171,7 @@ const useSheetStore = create((set, get) => ({
       return topic;
     });
     set({ topics });
+    get().saveToBackend();
   },
   
   // Edit subtopic
@@ -120,6 +188,7 @@ const useSheetStore = create((set, get) => ({
       return topic;
     });
     set({ topics });
+    get().saveToBackend();
   },
   
   // Delete subtopic
@@ -134,6 +203,7 @@ const useSheetStore = create((set, get) => ({
       return topic;
     });
     set({ topics });
+    get().saveToBackend();
   },
   
   // Add question
@@ -161,6 +231,7 @@ const useSheetStore = create((set, get) => ({
       return topic;
     });
     set({ topics });
+    get().saveToBackend();
   },
   
   // Edit question
@@ -185,6 +256,7 @@ const useSheetStore = create((set, get) => ({
       return topic;
     });
     set({ topics });
+    get().saveToBackend();
   },
   
   // Delete question
@@ -207,6 +279,7 @@ const useSheetStore = create((set, get) => ({
       return topic;
     });
     set({ topics });
+    get().saveToBackend();
   },
   
   // Reorder topics
@@ -221,6 +294,7 @@ const useSheetStore = create((set, get) => ({
     }));
     
     set({ topics: updatedTopics });
+    get().saveToBackend();
   },
   
   // Reorder subtopics
@@ -241,6 +315,7 @@ const useSheetStore = create((set, get) => ({
       return topic;
     });
     set({ topics });
+    get().saveToBackend();
   },
   
   // Reorder questions
@@ -269,6 +344,7 @@ const useSheetStore = create((set, get) => ({
       return topic;
     });
     set({ topics });
+    get().saveToBackend();
   }
 }));
 
