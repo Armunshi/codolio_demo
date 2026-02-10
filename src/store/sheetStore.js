@@ -1,6 +1,7 @@
 import { create } from 'zustand';
+require('dotenv').config();
 
-const API_URL = `${API_PORT}`;
+const API_URL = process.env.API_URL
 
 const useSheetStore = create((set, get) => ({
   sheet: null,
